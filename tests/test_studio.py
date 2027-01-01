@@ -321,3 +321,44 @@ def test_design_approval_fits_laptop(studio):
                 assert box and box["y"] + box["height"] <= height
             page.close()
         b.close()
+
+
+@pytest.mark.parametrize("size", [(1280, 900), (375, 800)])
+def test_studio_follows_system_colour_scheme_without_recolouring_site(studio, size):
+    url = f"http://127.0.0.1:{studio.server_address[1]}/"
+    run_id = call(studio, "POST", "/api/runs", {"demo": True})[1]["id"]
+    assert settled(studio, run_id)["gate"] == "design"
+    with sync_playwright() as p:
+        b = browser.launch(p)
+        page = b.new_page(viewport={"width": size[0], "height": size[1]}, color_scheme="light", bypass_csp=True)
+
+        def check_modes():
+            background = {}
+            for mode in ("light", "dark"):
+                page.emulate_media(color_scheme=mode)
+                assert page.evaluate("mode => matchMedia(`(prefers-color-scheme: ${mode})`).matches", mode)
+                background[mode] = page.locator("body").evaluate("el => getComputedStyle(el).backgroundColor")
+                assert scanners.axe(page) == [], (size, mode)
+                assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), (size, mode)
+            assert background["light"] != background["dark"]
+            page.emulate_media(color_scheme="light")
+            assert page.locator("body").evaluate("el => getComputedStyle(el).backgroundColor") == background["light"]
+
+        page.goto(url)
+        page.wait_for_selector("#languages input")
+        check_modes()
+        page.goto(url + "#" + run_id)
+        page.wait_for_selector("#panel button:text-is('Approve design A')")
+        check_modes()
+        page.locator("#panel button:text-is('Approve design A')").click()
+        page.wait_for_selector("#panel h2:text-is('Your site is built')")
+        frame = page.frame_locator("#frame")
+        assert frame.locator("h1").inner_text() == "Light, services first"
+        site_style = "el => [getComputedStyle(el).backgroundColor, getComputedStyle(el).color]"
+        original = frame.locator("body").evaluate(site_style)
+        check_modes()
+        page.emulate_media(color_scheme="dark")
+        assert frame.locator("h1").inner_text() == "Light, services first"
+        assert frame.locator("body").evaluate(site_style) == original
+        assert frame.locator("body").evaluate("el => el.ownerDocument.defaultView.matchMedia('(prefers-color-scheme: dark)').matches")
+        b.close()
