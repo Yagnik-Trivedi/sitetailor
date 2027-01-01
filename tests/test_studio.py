@@ -213,6 +213,49 @@ def test_a_failed_build_is_not_called_built(studio, monkeypatch):
     assert settled(studio, run_id)["build_ok"]
 
 
+def test_form_draft_survives_refresh_and_is_cleared(studio):
+    url = f"http://127.0.0.1:{studio.server_address[1]}/"
+    with sync_playwright() as p:
+        b = browser.launch(p)
+        page = b.new_page()
+        page.goto(url)
+        page.locator('[name="company_name"]').fill("Example Tailors")
+        page.locator("#add-service").click()
+        page.locator(".s-name").last.fill("Alterations")
+        page.locator("#photos").set_input_files(
+            {"name": "sample.png", "mimeType": "image/png", "buffer": base64.b64decode(PNG)}
+        )
+        page.reload()
+        assert page.locator('[name="company_name"]').input_value() == "Example Tailors"
+        assert page.locator(".s-name").last.input_value() == "Alterations"
+        assert page.locator("#photos").input_value() == ""
+        page.get_by_role("button", name="Clear form").click()
+        page.reload()
+        assert page.locator('[name="company_name"]').input_value() == ""
+        assert page.locator(".s-name").count() == 2
+
+        page.locator('[name="company_name"]').fill(FORM["company_name"])
+        page.locator('[name="location"]').fill(FORM["location"])
+        page.locator('[name="business_summary"]').fill(FORM["business_summary"])
+        page.route("**/api/runs", lambda route: route.fulfill(json={"id": "test-run"}))
+        page.locator("#start").click()
+        page.wait_for_url("**/#test-run")
+        page.goto(url)
+        assert page.locator('[name="company_name"]').input_value() == ""
+
+        blocked = b.new_page()
+        blocked.add_init_script("""
+          Object.defineProperty(window, 'localStorage', {
+            get() { throw new DOMException('Storage is blocked', 'SecurityError'); }
+          });
+        """)
+        blocked.goto(url)
+        blocked.locator('[name="company_name"]').fill("Still editable")
+        blocked.get_by_role("button", name="Clear form").click()
+        assert blocked.locator('[name="company_name"]').input_value() == ""
+        b.close()
+
+
 def test_from_form_to_site_with_the_keyboard_alone(studio, monkeypatch):
     # the demo's saved design for a form that was typed in, so that changing and approving can both be tried
     monkeypatch.setattr(cli, "_vram", lambda config, run_dir=None: VramManager(SavedAnswers(), load_models(config), run_dir))

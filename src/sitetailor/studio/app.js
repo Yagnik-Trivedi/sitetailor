@@ -62,6 +62,63 @@ function projectRow() {
   $("#add-project").hidden = n >= 12;
 }
 
+const DRAFT_KEY = "sitetailor.brief.draft";
+const brief = $("#brief");
+const draftFields = () => [...brief.querySelectorAll("input[name]:not([type=file]):not([type=radio]), textarea[name], select[name]")];
+const draftRows = [
+  ["services", serviceRow, 6, [".s-name", ".s-detail"]],
+  ["groups", groupRow, 12, [".g-name", ".g-items"]],
+  ["projects", projectRow, 12, [".p-name", ".p-place", ".p-detail"]],
+];
+
+function saveDraft() {
+  const fields = Object.fromEntries(draftFields().map((field) => [
+    field.name, field.type === "checkbox" ? field.checked : field.value,
+  ]));
+  const rows = Object.fromEntries(draftRows.map(([id, , , selectors]) => [
+    id, [...$("#" + id).children].map((row) => selectors.map((selector) => $(selector, row).value)),
+  ]));
+  try { localStorage.setItem(DRAFT_KEY, JSON.stringify({ fields, rows })); } catch { /* Saving is optional. */ }
+}
+
+function restoreDraft() {
+  let draft;
+  try { draft = JSON.parse(localStorage.getItem(DRAFT_KEY)); } catch { return; }
+  if (!draft?.fields || !draft?.rows) return;
+  for (const field of draftFields()) {
+    const value = draft.fields[field.name];
+    if (field.type === "checkbox" && typeof value === "boolean") field.checked = value;
+    else if (typeof value === "string") field.value = value;
+  }
+  for (const [id, add, limit, selectors] of draftRows) {
+    const values = draft.rows[id];
+    if (!Array.isArray(values)) continue;
+    const container = $("#" + id);
+    for (const row of values.slice(0, limit).keys()) {
+      if (!container.children[row]) add();
+      if (!Array.isArray(values[row])) continue;
+      selectors.forEach((selector, column) => {
+        if (typeof values[row][column] === "string") $(selector, container.children[row]).value = values[row][column];
+      });
+    }
+  }
+}
+
+function clearDraft() {
+  try { localStorage.removeItem(DRAFT_KEY); } catch { /* The form still resets. */ }
+  brief.reset();
+  for (const [id] of draftRows) $("#" + id).replaceChildren();
+  serviceRow();
+  serviceRow();
+  $("#add-group").textContent = "Add items";
+  $("#add-group").hidden = false;
+  $("#add-project").hidden = false;
+  $("#item-photos-label").hidden = true;
+  $("#photos").onchange();
+  $("#form-error").textContent = "";
+  for (const field of brief.querySelectorAll("[aria-invalid]")) field.removeAttribute("aria-invalid");
+}
+
 async function home() {
   $("#home").hidden = false;
   $("#run").hidden = true;
@@ -97,11 +154,13 @@ $("#photos").onchange = () => {
   $("#top-photo").hidden = $("#photos").files.length < 2;
 };
 
-async function begin(button, error, form) {
+async function begin(button, error, form, onStarted) {
   error.textContent = "";
   button.disabled = true;
   try {
-    location.hash = (await api("runs", await form())).id;
+    const run = await api("runs", await form());
+    onStarted?.();
+    location.hash = run.id;
   } catch (e) {
     error.textContent = e.message;
   }
@@ -114,7 +173,10 @@ $("#add-service").onclick = () => { serviceRow(); $("#services").lastChild.query
 $("#add-group").onclick = () => { groupRow(); $("#groups").lastChild.querySelector("input").focus(); };
 $("#add-project").onclick = () => { projectRow(); $("#projects").lastChild.querySelector("input").focus(); };
 
-$("#brief").onsubmit = (ev) => {
+brief.addEventListener("input", saveDraft);
+$("#clear-brief").onclick = clearDraft;
+
+brief.onsubmit = (ev) => {
   ev.preventDefault();
   const f = ev.target, empty = [...f.querySelectorAll("[required]")].filter((i) => {
     const bad = !i.value.trim();
@@ -146,7 +208,7 @@ $("#brief").onsubmit = (ev) => {
       photos: await Promise.all(photos.map(read)),
       logo: $("#logo").files[0] ? await read($("#logo").files[0]) : null,
     };
-  });
+  }, clearDraft);
 };
 
 /* ---------- one site ---------- */
@@ -350,4 +412,5 @@ addEventListener("hashchange", route);
 $(".skip").onclick = (e) => { e.preventDefault(); $("#main").focus(); };
 serviceRow();
 serviceRow();
+restoreDraft();
 route();
