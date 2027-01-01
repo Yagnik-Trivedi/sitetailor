@@ -267,7 +267,7 @@ function frame(r) {
   if (r.busy && shown.src) return; // keep looking at the site or the design while something is made
   $("#frame").hidden = $(".frame-top").hidden = !src;
   $("#empty").hidden = !!src;
-  $("#empty").textContent = r.busy ? "The design appears here." : "";
+  $("#empty").textContent = r.busy ? `Now: ${STEPS[r.step][1]}.\n${STEPS[r.step + 1] ? `Next: ${STEPS[r.step + 1][0]}.\n` : ""}Time so far: ${time(r.elapsed)}` : "";
   if (src === shown.src) return;
   shown.src = src;
   shown.site = !!site;
