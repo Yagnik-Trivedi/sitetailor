@@ -80,7 +80,9 @@ button:disabled { opacity: .5; cursor: default; }
 #start { margin-top: 36px; font-size: 20px; padding: 14px 32px 12px; }
 code { font: 14px Consolas, monospace; overflow-wrap: anywhere; }
 #recent ul { list-style: none; padding: 0; margin: 12px 0 0; }
-#recent li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; padding: 12px 0; border-top: 2px dashed var(--line); }
+#recent li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; padding: 12px 0; border-top: 2px dashed var(--line); }
+#recent li img { width: 64px; height: 64px; object-fit: cover; object-position: top; }
+#recent li .hint { margin-left: auto; }
 a { color: inherit; }
 
 #run { display: grid; grid-template-columns: 370px minmax(0, 1fr); min-height: calc(100vh - 60px); }

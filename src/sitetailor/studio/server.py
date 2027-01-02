@@ -292,10 +292,19 @@ class Studio:
         demo, ai, _ = check(self.config)
         return {k: [{"name": n, "problem": p, "fix": f} for n, p, f in found if p] for k, found in (("demo", demo), ("own", ai))}
 
-    def home(self) -> dict:
-        runs = [{"id": r, "when": w, "status": s} for r, w, s in list_runs(cli.WORKSPACES) if s != "no log"][:12]  # those are benchmark folders
-        return {"runs": runs, "busy": self._busy(), "languages": {c: f"{lang.native} ({lang.name})" if c != "en" else lang.name for c, lang in LANGUAGES.items()}}
+    def _card(self, run_id: str) -> dict:
+        """The business name and the newest draft picture of one earlier site."""
+        try:
+            name = self._state(run_id)[2].values.get("brief", {}).get("company_name")
+        except Exception:  # noqa: BLE001 (one damaged site must not empty the whole list)
+            name = None
+        drafts = [f for f in (cli.WORKSPACES / run_id / "drafts").glob("*.png") if re.fullmatch(r"v\d+-\d", f.stem)]
+        newest = max(drafts, key=lambda f: f.stat().st_mtime, default=None)
+        return {"name": name or run_id, "picture": newest and f"/draft/{run_id}/{newest.name}"}
 
+    def home(self) -> dict:
+        runs = [{"id": r, "when": w, "status": s, **self._card(r)} for r, w, s in list_runs(cli.WORKSPACES) if s != "no log"][:12]  # those are benchmark folders
+        return {"runs": runs, "busy": self._busy(), "languages": {c: f"{lang.native} ({lang.name})" if c != "en" else lang.name for c, lang in LANGUAGES.items()}}
 
 class Handler(BaseHTTPRequestHandler):
     studio: Studio

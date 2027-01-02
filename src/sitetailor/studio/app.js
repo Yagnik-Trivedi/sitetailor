@@ -74,7 +74,10 @@ async function home() {
       $("#languages").append(el("label", { className: "check" }, el("input", { type: "checkbox", value: code, checked: code === "en" }), name));
   $("#recent").hidden = !h.runs.length;
   $("#recent ul").replaceChildren(...h.runs.map((r) =>
-    el("li", {}, el("a", { href: "#" + r.id }, r.id), el("span", { className: "hint" }, r.id === h.busy ? "working now" : r.status))));
+    el("li", {},
+      ...(r.picture ? [el("img", { src: r.picture, alt: "" })] : []),
+      el("a", { href: "#" + r.id }, r.name),
+      el("span", { className: "hint" }, `${r.when.slice(0, 10)}, ${r.id === h.busy ? "working now" : r.status}`))));
   const s = await api("setup").catch(() => null);
   if (!s) return;
   const box = (title, list) => list.length ? [el("div", {}, el("p", {}, el("b", {}, title)),
