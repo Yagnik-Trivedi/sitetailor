@@ -11,3 +11,5 @@ First public version.
 - A failed install or build is now said plainly and can be tried again. Before, the studio could call the site built
 - An install that was cut off is repeated instead of being taken for complete
 - The Mac and Linux setup guide explains how to check the installation and start the demo
+- Single-file project backup and restore (`sitetailor backup` and `sitetailor restore`) with template verification, plain-data checkpoint validation, and safety warnings
+

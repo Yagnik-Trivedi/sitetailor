@@ -8,4 +8,6 @@ __pycache__/
 workspaces/*
 !workspaces/.gitkeep
 exports/
+backups/
+*.sitetailor
 node_modules/

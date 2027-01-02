@@ -8,6 +8,8 @@
   sitetailor resume <run_id>       continue a run that was left at a gate
   sitetailor reopen <run_id>       change a site that was finished
   sitetailor refine <run_id>       re-run audits + the refinement loop on a run's built site
+  sitetailor backup <run_id>       save one project and its undo history as a single file
+  sitetailor restore <file>        restore a backed-up project on this computer
 """
 import argparse
 import os
@@ -20,6 +22,7 @@ from pathlib import Path
 
 WORKSPACES = Path(os.environ.get("SITETAILOR_WORKSPACES", "workspaces"))
 EXPORTS = Path("exports")
+BACKUPS = Path("backups")
 
 
 def _vram(config, run_dir=None):
@@ -232,6 +235,29 @@ def save_site(run_id: str, config: str, to: str) -> None:
         raise SystemExit(f"Not saved: {e}.") from e
 
 
+def backup_run(run_id: str, to: str) -> None:
+    from sitetailor.tools.backup import backup_project
+
+    try:
+        out = backup_project(run_id, WORKSPACES, to)
+    except ValueError as e:
+        raise SystemExit(f"Not backed up: {e}.") from e
+    print(f"Backed up: {out.resolve()}")
+
+
+def restore_run(archive: str, name: str | None, yes: bool) -> None:
+    from sitetailor.tools.backup import restore_project
+
+    try:
+        run_id = restore_project(archive, WORKSPACES, name=name, yes=yes)
+    except ValueError as e:
+        raise SystemExit(f"Not restored: {e}.") from e
+    if run_id is None:
+        print("Cancelled.")
+        return
+    print(f"Restored: {run_id} (files in {(WORKSPACES / run_id).resolve()})\nOpen it again with: sitetailor reopen {run_id}  or  sitetailor resume {run_id}")
+
+
 def reopen_run(run_id: str, config: str) -> None:
     from sitetailor.graph.workflow import reopen
 
@@ -300,6 +326,13 @@ def main() -> None:
     x = sub.add_parser("export", help="save a finished site as a folder that opens with a double click")
     x.add_argument("run_id")
     x.add_argument("--to", default=str(EXPORTS), help="make the folder in here (default: exports)")
+    bk = sub.add_parser("backup", help="save one project and its undo history as a single file")
+    bk.add_argument("run_id")
+    bk.add_argument("--to", default=str(BACKUPS), help="file path or folder for the backup (default: backups)")
+    rs = sub.add_parser("restore", help="restore a project from a backup file")
+    rs.add_argument("archive")
+    rs.add_argument("--name", help="run id to restore under (default: from backup, or -2 if taken)")
+    rs.add_argument("--yes", "-y", action="store_true", help="restore without asking interactively after showing the warning")
     ls = sub.add_parser("runs", help="list recent runs with their status, newest first")
     ls.add_argument("--failed", action="store_true", help="only runs that failed")
     a = p.parse_args()
@@ -324,6 +357,10 @@ def main() -> None:
         run(a.brief, a.config)
     elif a.cmd == "export":
         save_site(a.run_id, a.config, a.to)
+    elif a.cmd == "backup":
+        backup_run(a.run_id, a.to)
+    elif a.cmd == "restore":
+        restore_run(a.archive, a.name, a.yes)
     elif a.cmd == "reopen":
         reopen_run(a.run_id, a.config)
     elif a.cmd == "refine":
